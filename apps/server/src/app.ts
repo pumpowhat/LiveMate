@@ -289,11 +289,16 @@ export function createApp(cfg: AppConfig) {
   }) => {
     if (!graph) throw new Error("Chưa cấu hình FB_GRAPH_VERSION");
     stopSessionPoller(args.sessionId);
+    // filter=stream trả cả câu trả lời của Fanpage ("Đã ghi đơn … size M"); bỏ qua để AI không ghi đơn cho chính shop.
+    const pageId = args.pageId
+      ?? (await graph.getJson<{ id: string }>("/me", { fields: "id" }, args.pageToken).catch(() => null))?.id
+      ?? null;
     const poller = new CommentPoller({
       client: graph,
       objectId: args.objectId,
       pageToken: args.pageToken,
       sessionId: args.sessionId,
+      ignoreFromId: pageId,
       onComment: (comment) => {
         ingest(comment);
       },

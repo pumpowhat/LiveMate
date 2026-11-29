@@ -137,4 +137,18 @@ describe("CommentPoller", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
+
+  it("skips the Page's own replies so they never reach the order pipeline", async () => {
+    const reply = (id: string, fromId: string, message: string) => ({
+      id, message, created_time: "2026-11-27T02:00:00+0000", from: { id: fromId, name: fromId },
+    });
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockResolvedValueOnce(Response.json({
+        data: [reply("11", "page_1", "Đã ghi đơn A1: 1 V03 size M"), reply("10", "buyer", "chốt V03 size M")],
+      }));
+    const { received } = createPoller(fetchImpl, { ignoreFromId: "page_1" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(received.map(({ id, buyerExternalId }) => [id, buyerExternalId])).toEqual([["fb_10", "buyer"]]);
+  });
 });

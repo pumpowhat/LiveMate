@@ -12,6 +12,8 @@ interface CommentPollerOptions {
   sessionId: string;
   intervalMs?: number;
   emitBacklog?: boolean;
+  /** Bỏ qua bình luận của tài khoản này (Fanpage tự trả lời khách). */
+  ignoreFromId?: string | null;
   onComment: (comment: Comment) => void | Promise<void>;
   onError?: (error: unknown) => void;
   now?: () => Date;
@@ -65,7 +67,8 @@ export class CommentPoller {
 
       for (const comment of comments.reverse()) {
         if (this.run !== run) return;
-        if (!skipBacklog) await this.options.onComment(this.toComment(comment));
+        const fromSelf = Boolean(this.options.ignoreFromId) && comment.fromId === this.options.ignoreFromId;
+        if (!skipBacklog && !fromSelf) await this.options.onComment(this.toComment(comment));
         this.remember(comment.id);
       }
       if (this.run === run && run.delay !== this.intervalMs) this.schedule(run, this.intervalMs);
